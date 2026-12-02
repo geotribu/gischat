@@ -62,7 +62,7 @@ jobs:
           redis-version: "8"
 
       - name: Unit tests
-        run: uv run pytest -v --cov --cov-report xml:coverage.xml
+        run: uv run --no-build pytest -v --cov --cov-report xml:coverage.xml
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7.1.1
