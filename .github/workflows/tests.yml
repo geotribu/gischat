@@ -54,7 +54,7 @@ jobs:
         uses: astral-sh/setup-uv@v10.3.3
 
       - name: Install requirements
-        run: uv sync
+        run: uv sync --locked
 
       - name: Set up Redis
         uses: shogo82148/actions-setup-redis@v1.60.0

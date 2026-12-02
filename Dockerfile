@@ -21,7 +21,7 @@ COPY gischat /gischat/gischat
 RUN chmod +x entrypoint.sh \
     && pip install --only-binary=:all: --no-cache-dir uv==0.13.12
 
-RUN uv sync
+RUN uv sync --locked
 
 EXPOSE 8000
 
