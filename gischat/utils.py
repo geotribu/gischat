@@ -5,6 +5,7 @@ import toml
 QCHAT_CHEATCODES = [
     "iamarobot",
     "its10oclock",
+    "boblebricoleur",
     "qgisprolicense",
     "givemesomecheese",
     "lookattheflickofqgis",
@@ -14,6 +15,7 @@ QCHAT_CHEATCODES = [
     "vAIsectomy",
     "jeanclaude",
     "galette-saucisse",
+    "3crocodiles",
 ]
 
 
