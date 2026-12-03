@@ -54,7 +54,7 @@ jobs:
         uses: astral-sh/setup-uv@v10.3.3
 
       - name: Install requirements
-        run: uv sync
+        run: uv sync --locked
 
       - name: Set up Redis
         uses: shogo82148/actions-setup-redis@v1.60.0
@@ -62,7 +62,7 @@ jobs:
           redis-version: "8"
 
       - name: Unit tests
-        run: uv run pytest -v --cov --cov-report xml:coverage.xml
+        run: uv run --no-build pytest -v --cov --cov-report xml:coverage.xml
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7.1.1

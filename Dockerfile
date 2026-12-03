@@ -19,9 +19,9 @@ COPY README.md /gischat/README.md
 COPY gischat /gischat/gischat
 
 RUN chmod +x entrypoint.sh \
-    && pip install --no-cache-dir uv==0.11.21
+    && pip install --only-binary=:all: --no-cache-dir uv==0.13.12
 
-RUN uv sync
+RUN uv sync --locked
 
 EXPOSE 8000
 

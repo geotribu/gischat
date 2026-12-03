@@ -413,7 +413,7 @@ docker compose up -d
 1. Install project's dependencies using `uv`:
 
   ```sh
-  uv sync
+  uv sync --locked
   ```
 
 1. Install pre-commit tools:
