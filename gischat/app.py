@@ -66,7 +66,6 @@ if os.getenv("SENTRY_DSN", None):
         dsn=os.getenv("SENTRY_DSN"),
         environment=os.getenv("ENVIRONMENT", "production"),
         traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", 1)),
-        profiles_sample_rate=float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", 1)),
     )
 
 
