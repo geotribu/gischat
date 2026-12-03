@@ -3,13 +3,14 @@ from pathlib import Path
 import toml
 
 QCHAT_CHEATCODES = [
-    "givemesomecheese",
-    "lookattheflickofqgis",
     "iamarobot",
     "its10oclock",
     "qgisprolicense",
-    "wizz",
+    "givemesomecheese",
+    "lookattheflickofqgis",
     "spaceandtime",
+    "eagleoftheroad",
+    "wizz",
     "vAIsectomy",
     "jeanclaude",
     "galette-saucisse",
