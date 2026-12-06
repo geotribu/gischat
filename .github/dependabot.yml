@@ -2,10 +2,9 @@ version: 2
 updates:
   - package-ecosystem: "uv"
     directory: "/"
+    versioning-strategy: increase
     schedule:
       interval: monthly
-      time: "17:00"
-      timezone: Europe/Paris
     labels:
       - dependencies
 
