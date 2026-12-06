@@ -1,10 +1,7 @@
 import asyncio
-import base64
-import binascii
 import json
 import os
 from contextlib import asynccontextmanager
-from io import BytesIO
 from uuid import UUID
 
 import httpx
@@ -14,7 +11,6 @@ from fastapi import FastAPI, HTTPException, Request, Response, WebSocket
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
-from PIL import Image, UnidentifiedImageError
 from pydantic import ValidationError
 from redis import Redis as RedisObject
 from starlette.websockets import WebSocketDisconnect
@@ -58,7 +54,7 @@ from gischat.models import (
     StatusModel,
     VersionModel,
 )
-from gischat.utils import QCHAT_CHEATCODES, get_uv_version
+from gischat.utils import QCHAT_CHEATCODES, get_uv_version, resize_image
 
 # initialize sentry
 if os.getenv("SENTRY_DSN", None):
@@ -354,23 +350,10 @@ async def websocket_endpoint(websocket: WebSocket, channel: str) -> None:
                 if message.type == QChatMessageTypeEnum.IMAGE:
                     message = QChatImageMessage(**payload)
 
-                    try:
-                        raw = base64.b64decode(message.image_data, validate=True)
-                        image = Image.open(BytesIO(raw))
-                    except (binascii.Error, UnidentifiedImageError, Image.DecompressionBombError) as img_err:
-                        logger.error(f"❌ [{channel}]: invalid image from {message.author}: {img_err}")
-                        err_msg = QChatUncompliantMessage(reason="Invalid or oversized image data.")
-                        await websocket.send_json(jsonable_encoder(err_msg))
-                        continue
-
                     # resize image if needed using MAX_IMAGE_SIZE env var
-                    size = int(os.environ.get("MAX_IMAGE_SIZE", 800))
-                    image.thumbnail((size, size), Image.Resampling.LANCZOS)
-                    img_byte_arr = BytesIO()
-                    image.save(img_byte_arr, format="PNG")
-                    message.image_data = base64.b64encode(
-                        img_byte_arr.getvalue()
-                    ).decode("utf-8")
+                    message.image_data = resize_image(
+                        message.image_data, int(os.environ.get("MAX_IMAGE_SIZE", 800))
+                    )
 
                     logger.info(f"🖼️ [{channel}]: ({message.author}): shared an image")
                     await redis_dispatcher.broadcast_to_redis_channel(channel, message)
