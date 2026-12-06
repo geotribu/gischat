@@ -278,6 +278,30 @@ async def put_text_message(channel: str, message: QChatTextMessage) -> QChatText
 # endregion
 
 
+async def receive_json_object(websocket: WebSocket) -> dict:
+    """
+    Receives a websocket text message and parses it as a JSON object.
+
+    :param websocket: websocket to receive from.
+    :return: parsed JSON object.
+    :raises WebSocketDisconnect: if the client disconnected.
+    :raises ValueError: if the message is not a JSON object.
+    """
+    message = await websocket.receive()
+    if message["type"] == "websocket.disconnect":
+        raise WebSocketDisconnect(message.get("code", 1000), message.get("reason"))
+
+    text = message.get("text")
+    if not text:
+        raise ValueError("Message must be sent as text")
+
+    payload = json.loads(text)
+    if not isinstance(payload, dict):
+        raise ValueError("Message must be a JSON object")
+
+    return payload
+
+
 @app.websocket("/channel/{channel}/ws")
 async def websocket_endpoint(websocket: WebSocket, channel: str) -> None:
 
@@ -291,17 +315,17 @@ async def websocket_endpoint(websocket: WebSocket, channel: str) -> None:
     logger.info(f"🤝 New websocket client joined channel {channel}")
 
     redis_dispatcher.increment_nb_connected_users(channel)
-    await redis_dispatcher.notify_nb_users(channel)
-
-    # send channel's last stored message
-    for message in redis_dispatcher.get_stored_messages(channel):
-        await websocket.send_json(jsonable_encoder(message))
 
     try:
-        while True:
-            payload = await websocket.receive_json()
+        await redis_dispatcher.notify_nb_users(channel)
 
+        # send channel's last stored message
+        for message in redis_dispatcher.get_stored_messages(channel):
+            await websocket.send_json(jsonable_encoder(message))
+
+        while True:
             try:
+                payload = await receive_json_object(websocket)
                 message = QChatMessageModel(**payload)
 
                 # text message
@@ -462,15 +486,27 @@ async def websocket_endpoint(websocket: WebSocket, channel: str) -> None:
 
                     redis_dispatcher.store_message(channel, message)
 
-            except ValidationError as e:
+            except ValueError as e:
                 message = QChatUncompliantMessage(reason=str(e))
 
                 logger.error(f"❌ Uncompliant message shared: {e}")
                 await websocket.send_json(jsonable_encoder(message))
 
-    except WebSocketDisconnect:
+            except WebSocketDisconnect:
+                raise
 
+            except Exception as e:
+                message = QChatUncompliantMessage(
+                    reason="Error while processing message"
+                )
+
+                logger.exception(f"❌ [{channel}]: error while processing message: {e}")
+                await websocket.send_json(jsonable_encoder(message))
+
+    except WebSocketDisconnect:
         logger.info(f"❌ Websocket client disconnected from {channel}")
+
+    finally:
         redis_dispatcher.remove_websocket(channel, websocket)
 
         redis_dispatcher.decrement_nb_connected_users(channel)
