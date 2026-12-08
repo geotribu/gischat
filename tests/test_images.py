@@ -53,3 +53,47 @@ def test_send_image_resized(client: TestClient, channel: str):
             w, h = image.size
 
             assert max(w, h) == int(MAX_IMAGE_SIZE)
+
+@pytest.mark.parametrize("channel", get_test_channels())
+def test_send_cmyk_image(client: TestClient, channel: str):
+
+    image_data = BytesIO()
+    Image.new("CMYK", (10, 10)).save(image_data, format="JPEG")
+
+    with client.websocket_connect(f"/channel/{channel}/ws") as websocket:
+        assert websocket.receive_json()["type"] == QChatMessageTypeEnum.NB_USERS.value
+
+        websocket.send_json(
+            {
+                "type": QChatMessageTypeEnum.IMAGE.value,
+                "author": "ws-tester",
+                "image_data": base64.b64encode(image_data.getvalue()).decode("utf-8"),
+            }
+        )
+        data = websocket.receive_json()
+
+        assert data["type"] == QChatMessageTypeEnum.IMAGE.value
+        image = Image.open(BytesIO(base64.b64decode(data["image_data"])))
+        assert image.format == "PNG"
+        assert image.mode == "RGB"
+
+@pytest.mark.parametrize("channel", get_test_channels())
+def test_send_truncated_image(client: TestClient, channel: str):
+
+    with open(CAT_IMAGE_PATH, "rb") as file:
+        truncated_image_data = file.read()[:1000]
+
+    with client.websocket_connect(f"/channel/{channel}/ws") as websocket:
+        assert websocket.receive_json()["type"] == QChatMessageTypeEnum.NB_USERS.value
+
+        websocket.send_json(
+            {
+                "type": QChatMessageTypeEnum.IMAGE.value,
+                "author": "ws-tester",
+                "image_data": base64.b64encode(truncated_image_data).decode("utf-8"),
+            }
+        )
+        data = websocket.receive_json()
+
+        assert data["type"] == QChatMessageTypeEnum.UNCOMPLIANT.value
+        assert data["reason"].startswith("Invalid or oversized image data")

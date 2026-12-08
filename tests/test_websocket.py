@@ -1,10 +1,13 @@
+from collections.abc import Callable
 from time import sleep
 from typing import Any
+from unittest.mock import ANY
 
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+import gischat.app
 from gischat.models import QChatMessageTypeEnum
 from tests import (
     MAX_AUTHOR_LENGTH,
@@ -390,3 +393,104 @@ def test_websocket_stored_message(client: TestClient, channel: str):
         }
 
         assert is_in_dicts(nb_users_message, received_messages)
+
+
+def assert_channel_left_clean(client: TestClient, channel: str) -> None:
+    assert client.get(f"/channel/{channel}/users").json() == []
+    assert {"name": channel, "nb_connected_users": 0} in client.get("/status").json()[
+        "channels"
+    ]
+
+
+@pytest.mark.parametrize(
+    "send",
+    [
+        lambda ws: ws.send_text("not json"),
+        lambda ws: ws.send_text("[1, 2]"),
+        lambda ws: ws.send_text('"text"'),
+        lambda ws: ws.send_bytes(b'{"type": "text"}'),
+        lambda ws: ws.send_json(
+            {
+                "type": QChatMessageTypeEnum.GEOJSON.value,
+                "author": "ws-tester",
+                "layer_name": "layer",
+                "crs_wkt": "",
+                "crs_authid": "",
+                "geojson": {"features": 5},
+            }
+        ),
+    ],
+    ids=["invalid-json", "json-array", "json-string", "binary", "geojson-features"],
+)
+def test_websocket_malformed_message(client: TestClient, send: list[Callable]):
+    channel = get_test_channels()[0]
+
+    with client.websocket_connect(f"/channel/{channel}/ws") as websocket:
+        assert websocket.receive_json()["type"] == QChatMessageTypeEnum.NB_USERS.value
+
+        websocket.send_json(
+            {"type": QChatMessageTypeEnum.NEWCOMER.value, "newcomer": "ws-tester"}
+        )
+        assert websocket.receive_json()["type"] == QChatMessageTypeEnum.NEWCOMER.value
+
+        send(websocket)
+        assert (
+            websocket.receive_json()["type"] == QChatMessageTypeEnum.UNCOMPLIANT.value
+        )
+
+        # the connection is still usable
+        websocket.send_json(
+            {
+                "type": QChatMessageTypeEnum.TEXT.value,
+                "author": "ws-tester",
+                "text": TEST_TEXT_MESSAGE,
+            }
+        )
+        assert websocket.receive_json()["text"] == TEST_TEXT_MESSAGE
+
+    assert_channel_left_clean(client, channel)
+
+
+def test_websocket_unexpected_error(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    channel = get_test_channels()[0]
+
+    def fail(*args: Any) -> str:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(gischat.app, "resize_image", fail)
+
+    with client.websocket_connect(f"/channel/{channel}/ws") as websocket:
+        assert websocket.receive_json()["type"] == QChatMessageTypeEnum.NB_USERS.value
+
+        websocket.send_json(
+            {"type": QChatMessageTypeEnum.NEWCOMER.value, "newcomer": "ws-tester"}
+        )
+        assert websocket.receive_json()["type"] == QChatMessageTypeEnum.NEWCOMER.value
+
+        websocket.send_json(
+            {
+                "type": QChatMessageTypeEnum.IMAGE.value,
+                "author": "ws-tester",
+                "image_data": "",
+            }
+        )
+        assert websocket.receive_json() == {
+            "type": QChatMessageTypeEnum.UNCOMPLIANT.value,
+            "id": ANY,
+            "timestamp": ANY,
+            "reason": "Error while processing message",
+        }
+
+        # the connection is still usable
+        websocket.send_json(
+            {
+                "type": QChatMessageTypeEnum.TEXT.value,
+                "author": "ws-tester",
+                "text": TEST_TEXT_MESSAGE,
+            }
+        )
+        assert websocket.receive_json()["text"] == TEST_TEXT_MESSAGE
+
+    assert_channel_left_clean(client, channel)
