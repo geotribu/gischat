@@ -10,6 +10,7 @@ import sentry_sdk
 from fastapi import FastAPI, HTTPException, Request, Response, WebSocket
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from redis import Redis as RedisObject
@@ -114,6 +115,8 @@ app = FastAPI(
     version=get_uv_version(),
     lifespan=lifespan,
 )
+
+app.mount("/assets", StaticFiles(directory="gischat/assets"), name="assets")
 
 templates = Jinja2Templates(directory="gischat/templates")
 

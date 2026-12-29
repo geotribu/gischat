@@ -2,359 +2,1339 @@
 <html lang="en">
 
 <head>
+    <meta charset="utf-8">
     <title>💬 QChat</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" type="image/svg+xml" href="/assets/logo_qchat.svg">
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet"
-        integrity="sha384-LN+7fdVzj6u52u30Kp6M/trliBMCMKTyK833zpbD+pXdCLuTusPj697FH4R/5mcr" crossorigin="anonymous">
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"
-        integrity="sha384-ndDqU0Gzau9qJ1lfW4pNLlhNTkCfHzAVBReH9diLvGRem5+R9g2FzA8ZGN954O5Q" crossorigin="anonymous"></script>
-
-    </head>
+    {% raw %}
+    <script>
+        // applied before first paint, to avoid a flash of the wrong theme.
+        try {
+            const theme = JSON.parse(localStorage.getItem("qchat") || "{}").theme;
+            if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+        } catch { /* storage unavailable: follow the system theme */ }
+    </script>
 
     <style>
-        th.fit, td.fit {
-        white-space: nowrap;
-        width: 1%;
+        :root {
+            color-scheme: light dark;
+
+            --ground: light-dark(#efecf6, #13101a);
+            --panel: light-dark(#fbfafe, #1b1725);
+            --raised: light-dark(#ffffff, #241f31);
+            --ink: light-dark(#1f1a2b, #eae6f3);
+            --muted: light-dark(#5f5872, #a79fba);
+            --line: light-dark(#d8d1e6, #393149);
+            --field-line: light-dark(#8b82a1, #766b8d);
+            --accent: light-dark(#6737b0, #b594f0);
+            --on-accent: light-dark(#ffffff, #180c2c);
+            --accent-soft: light-dark(#e8dff6, #33274b);
+            --link: light-dark(#5a3fc0, #b3a5fa);
+            --alert: light-dark(#9c3f0f, #f0a26c);
+            --alert-soft: light-dark(#fae8d9, #38271b);
+            --contour: light-dark(rgb(118 74 188 / .24), rgb(171 138 232 / .17));
+
+            --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif;
+            --spring: cubic-bezier(.2, .9, .3, 1.25);
+            --ease: cubic-bezier(.2, .7, .2, 1);
+        }
+
+        :root[data-theme="light"] { color-scheme: light; }
+        :root[data-theme="dark"] { color-scheme: dark; }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            height: 100dvh;
+            display: grid;
+            grid-template-columns: 320px minmax(0, 1fr);
+            overflow: hidden;
+            background: var(--ground);
+            color: var(--ink);
+            font: 400 1rem/1.45 var(--sans);
+        }
+
+        button, input, select, textarea { font: inherit; color: inherit; }
+        button { cursor: pointer; }
+        :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+        .icon {
+            width: 1.25rem;
+            height: 1.25rem;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+
+        /* ---------- settings panel ---------- */
+
+        .settings {
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            background: var(--panel);
+            border-right: 1px solid var(--line);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+            padding: .9rem 1.25rem .7rem;
+        }
+
+        .brand h1 { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1; }
+        .brand img { width: 2.75rem; height: 2.75rem; }
+        .brand .icon-button { margin-left: auto; }
+
+        .rules { flex: none; max-height: 7rem; overflow-y: auto; margin: 0; padding: 0 1.25rem .9rem; font-size: .85rem; line-height: 1.45; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+        .rules:empty { display: none; }
+
+        .settings form {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            padding: .5rem 1.25rem 1.25rem;
+        }
+
+        .settings fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+        .label { display: block; padding: 0; margin: 0 0 .5rem; font-size: .9rem; font-weight: 700; }
+
+        .field {
+            width: 100%;
+            height: 2.75rem;
+            padding: 0 .8rem;
+            border: 1px solid var(--field-line);
+            border-radius: 8px;
+            background: var(--raised);
+            transition: border-color .2s;
+        }
+
+        .field[aria-invalid="true"] { border-color: var(--alert); }
+        .field:disabled { background: transparent; border-color: var(--line); color: var(--muted); }
+
+        .hint { margin: .4rem 0 0; font-size: .85rem; color: var(--muted); }
+        .hint.error { color: var(--alert); }
+
+        .channels label:has(:focus-visible),
+        .themes label:has(:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
+
+        .channels input, .themes input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+
+        .channels { display: grid; gap: .15rem; margin: 0 -.6rem; }
+
+        .channels label {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+            min-height: 2.75rem;
+            padding: .3rem .75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background .2s;
+        }
+
+        .channels label:hover { background: color-mix(in srgb, var(--accent-soft) 50%, transparent); }
+        .channels label:has(:checked) { background: var(--accent-soft); font-weight: 700; }
+        .channels .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .channels .count { font-size: .85rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+        .button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .5rem;
+            min-height: 2.75rem;
+            padding: .2rem 1.1rem;
+            border: 1px solid var(--accent);
+            border-radius: 8px;
+            background: var(--accent);
+            color: var(--on-accent);
+            font-weight: 700;
+            transition: background .2s, color .2s, transform .15s;
+        }
+
+        #connect { width: 100%; }
+
+        .button:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+        .button:active { transform: scale(.98); }
+        .button.quiet { background: transparent; color: var(--ink); border-color: var(--field-line); }
+        .button.quiet:hover { background: var(--accent-soft); }
+
+        .icon-button {
+            display: inline-grid;
+            place-items: center;
+            width: 2.75rem;
+            height: 2.75rem;
+            flex: none;
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+        }
+
+        .icon-button:hover { background: var(--accent-soft); }
+
+        .settings footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .75rem;
+            padding: .75rem 1.25rem;
+            border-top: 1px solid var(--line);
+        }
+
+        .themes { display: flex; border: 1px solid var(--line) !important; border-radius: 8px; }
+        .themes label { position: relative; padding: .4rem .65rem; border-radius: 7px; font-size: .85rem; color: var(--muted); }
+        .themes label:has(:checked) { background: var(--accent-soft); color: var(--ink); font-weight: 700; }
+
+        .link { padding: .5rem 0; border: 0; background: none; color: var(--link); font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; }
+
+        .backdrop { display: none; }
+        .drawer-only { display: none; }
+
+        /* ---------- chat ---------- */
+
+        main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; isolation: isolate; }
+
+        #relief { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; color: var(--contour); pointer-events: none; }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            min-height: 4rem;
+            padding: .5rem 1.25rem;
+            background: var(--panel);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .topbar h2 { margin: 0; min-width: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+
+        .state { display: flex; align-items: center; gap: .5rem; margin-left: auto; font-size: .9rem; color: var(--muted); white-space: nowrap; }
+        .state::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--field-line); transition: background .3s; }
+        [data-state="online"] .state::before { background: var(--accent); }
+        [data-state="connecting"] .state::before { background: var(--alert); animation: blink 1s infinite alternate; }
+        .state .bump { display: inline-block; animation: pop .4s var(--spring); }
+
+        .scroller { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+        .column { width: 100%; max-width: 800px; margin: 0 auto; padding: 0 1.25rem; }
+
+        .scroller .column { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding-block: 1.5rem .75rem; }
+
+        .empty { margin: auto; max-width: 26rem; padding: 1.75rem; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; animation: rise .5s var(--ease) backwards; }
+        .empty h3 { margin: 0 0 .35rem; font-size: 1.3rem; font-weight: 700; line-height: 1.2; text-wrap: balance; }
+        .empty p { margin: 0; color: var(--muted); }
+        .empty .button { margin-top: 1rem; }
+
+        #messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+
+        .message {
+            display: grid;
+            grid-template-columns: 2.25rem minmax(0, 1fr);
+            column-gap: .6rem;
+            justify-items: start;
+            margin-top: 1rem;
+            transform-origin: 0 100%;
+            animation: arrive .42s var(--spring) backwards;
+            animation-delay: var(--delay, 0ms);
+        }
+
+        .message.follow { margin-top: .25rem; }
+        .message.mine { grid-template-columns: minmax(0, 1fr); justify-items: end; transform-origin: 100% 100%; }
+
+        .avatar {
+            grid-row: 1 / span 4;
+            align-self: start;
+            width: 2.25rem;
+            height: 2.25rem;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: oklch(.5 .13 var(--hue));
+            color: #fff;
+            font-weight: 700;
+        }
+
+        .follow .avatar, .mine .avatar { display: none; }
+        .message > :not(.avatar) { grid-column: -2; }
+
+        .meta { display: flex; align-items: baseline; gap: .5rem; padding: 0 .25rem .15rem; font-size: .9rem; max-width: 100%; }
+        .meta strong { font-weight: 700; overflow-wrap: anywhere; }
+        .meta time { font-size: .8rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted); }
+        .follow .meta { display: none; }
+
+        .bubble {
+            max-width: min(100%, 34rem);
+            padding: .55rem .9rem;
+            border: 1px solid var(--line);
+            border-radius: 4px 16px 16px 16px;
+            background: var(--raised);
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .follow .bubble { border-radius: 16px; }
+        .mine .bubble { border-color: transparent; border-radius: 16px 4px 16px 16px; background: var(--accent); color: var(--on-accent); }
+        .mine.follow .bubble { border-radius: 16px; }
+        .bubble a { color: var(--link); }
+        .mine .bubble a { color: inherit; }
+
+        .bubble.media { padding: 4px; line-height: 0; overflow: hidden; }
+        .bubble.media button { display: block; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: transparent; cursor: zoom-in; }
+        .bubble.media img { display: block; max-width: 100%; max-height: min(24rem, 55vh); min-width: 3rem; min-height: 3rem; object-fit: contain; opacity: 0; transform: scale(1.05); transition: opacity .45s, transform .6s var(--ease); }
+        .bubble.media img.ready { opacity: 1; transform: none; }
+        .bubble.media button:hover img.ready { transform: scale(1.02); }
+
+        .bubble.share { width: 20rem; padding: 0; overflow: hidden; background: var(--raised); color: var(--ink); border-color: var(--line); white-space: normal; }
+        .share .body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .1rem .65rem; padding: .65rem .9rem; }
+        .share .icon { grid-row: span 2; margin-top: .1rem; color: var(--accent); }
+        .share .what { font-size: .85rem; color: var(--muted); }
+        .share .title { font-weight: 700; }
+        .share .detail { grid-column: 2; font-size: .85rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+        .sketch { display: block; overflow: visible; width: 100%; height: 9rem; padding: .75rem; background: var(--accent-soft); border-bottom: 1px solid var(--line); color: var(--accent); }
+        .sketch path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+        .sketch .areas { fill: currentColor; fill-opacity: .18; fill-rule: evenodd; }
+        .sketch .points { stroke-width: 6; }
+
+        .quote { display: block; max-width: min(100%, 30rem); margin: 0 0 .25rem; padding: .25rem .7rem; border: 0; border-radius: 8px; background: var(--accent-soft); font-size: .85rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .likes { margin: -.35rem .6rem 0; padding: .1rem .6rem; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); font-size: .8rem; overflow-wrap: anywhere; z-index: 1; }
+        .likes.bump { animation: pop .45s var(--spring); }
+
+        .notice, .day {
+            align-self: center;
+            max-width: 100%;
+            margin: .9rem 0 0;
+            padding: .25rem .8rem;
+            border-radius: 12px;
+            background: var(--panel);
+            color: var(--muted);
+            font-size: .85rem;
+            text-align: center;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+            animation: rise .35s var(--ease) backwards;
+        }
+
+        .day { font-weight: 700; color: var(--ink); }
+        .notice.alert { background: var(--alert-soft); color: var(--alert); }
+        .flash .bubble { animation: flash 1.2s; }
+
+        .composer { position: relative; padding: .5rem 0 max(1rem, env(safe-area-inset-bottom)); }
+
+        .composer form {
+            display: flex;
+            align-items: flex-end;
+            gap: .4rem;
+            padding: .35rem;
+            border: 1px solid var(--field-line);
+            border-radius: 16px;
+            background: var(--raised);
+            transition: border-color .2s, box-shadow .2s;
+        }
+
+        .composer form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+        .composer textarea { flex: 1; min-width: 0; height: 2.75rem; max-height: 9rem; padding: .65rem .7rem; border: 0; outline: 0; background: transparent; resize: none; line-height: 1.4; }
+        .composer textarea::placeholder, .field::placeholder { color: var(--muted); opacity: 1; }
+        .left { align-self: center; font-size: .8rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted); }
+        .left.short { color: var(--alert); }
+
+        .send { width: 2.75rem; height: 2.75rem; flex: none; display: grid; place-items: center; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); overflow: hidden; transition: background .2s, color .2s, transform .15s; }
+        .send:active { transform: scale(.94); }
+        .send:disabled { background: var(--accent-soft); color: var(--muted); cursor: default; }
+        .send.sent .icon { animation: fly .5s var(--ease); }
+
+        .jump { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; box-shadow: 0 4px 14px rgb(0 0 0 / .2); animation: rise .3s var(--ease); white-space: nowrap; }
+
+        /* ---------- dialogs ---------- */
+
+        dialog { border: 0; padding: 0; background: var(--panel); color: var(--ink); opacity: 0; transform: translateY(12px) scale(.97); transition: opacity .25s, transform .3s var(--ease), overlay .3s allow-discrete, display .3s allow-discrete; }
+        dialog[open] { opacity: 1; transform: none; }
+        dialog::backdrop { background: rgb(14 9 24 / .7); }
+
+        @starting-style {
+            dialog[open] { opacity: 0; transform: translateY(12px) scale(.97); }
+        }
+
+        #viewer { max-width: 100vw; max-height: 100dvh; background: transparent; color: #fff; }
+        #viewer img { display: block; max-width: calc(100vw - 2rem); max-height: calc(100dvh - 6rem); margin: auto; border-radius: 8px; }
+        #viewer .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem 0; }
+        #viewer .bar a { color: inherit; margin-left: auto; }
+        #viewer :focus-visible { outline-color: #fff; outline-offset: -2px; }
+        #viewer .icon-button:hover { background: rgb(255 255 255 / .18); }
+
+        /* ---------- motion ---------- */
+
+        @keyframes arrive { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+        @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+        @keyframes pop { from { transform: scale(.6); } }
+        @keyframes survey { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+        @keyframes blink { to { opacity: .25; } }
+        @keyframes flash { 0%, 60% { box-shadow: 0 0 0 4px var(--link); } }
+        @keyframes fly {
+            45% { transform: translate(28px, -28px); opacity: 0; }
+            46% { transform: translate(-28px, 28px); opacity: 0; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after, ::backdrop { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+            #relief { transition: none !important; } /* its color is read by the canvas right after a theme change */
+        }
+
+        /* ---------- small screens: the panel becomes a drawer ---------- */
+
+        @media (max-width: 860px) {
+            body { grid-template-columns: minmax(0, 1fr); }
+            .drawer-only { display: inline-grid; }
+            .button.drawer-only { display: inline-flex; }
+
+            .settings { position: fixed; inset: 0 auto 0 0; width: min(20rem, 88vw); transform: translateX(-102%); visibility: hidden; transition: transform .35s var(--ease), visibility .35s; }
+            .drawer-open .settings { transform: none; visibility: visible; box-shadow: 0 0 40px rgb(0 0 0 / .35); }
+
+            .backdrop { display: block; position: fixed; inset: 0; z-index: 10; background: rgb(14 9 24 / .5); opacity: 0; pointer-events: none; transition: opacity .3s; }
+            .drawer-open .backdrop { opacity: 1; pointer-events: auto; }
+
+            .topbar { padding-inline: .5rem 1rem; gap: .4rem; }
+            .column { padding-inline: .75rem; }
         }
     </style>
+    {% endraw %}
+</head>
 
-<body class="container">
+<body data-state="offline">
 
-<div class="card mt-2">
+    <svg hidden>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+        <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z"/></symbol>
+        <symbol id="i-layer" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12.500l9 5 9-5M3 17l9 5 9-5"/></symbol>
+        <symbol id="i-crs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></symbol>
+        <symbol id="i-bbox" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/></symbol>
+        <symbol id="i-position" viewBox="0 0 24 24"><path d="M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
+        <symbol id="i-model" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/><path d="M6.500 9v9H14"/></symbol>
+        <symbol id="i-python" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14"/></symbol>
+    </svg>
 
-    <div id="qchat-settings-header" class="card-header">
+    <aside id="settings" class="settings" aria-label="Settings">
 
-        <h5 class="mb-0">
-            <button
-                class="btn"
-                data-bs-toggle="collapse"
-                data-bs-target="#qchat-settings"
-                aria-expanded="true"
-                aria-controls="qchat-settings"
-            >⚙️ QChat Settings
+        <div class="brand">
+            <img src="/assets/logo_qchat.svg" alt="" width="44" height="44">
+            <h1>QChat</h1>
+            <button type="button" class="icon-button drawer-only" id="closeSettings" aria-label="Close settings">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
             </button>
-        </h5>
-
-    </div>
-
-    <div id="qchat-settings" class="collapse show" aria-labelledby="qchat-settings-header">
-
-        <div class="card-body">
-
-            <form class="d-flex flex-column flex-md-row align-items-md-center gap-2 mb-2">
-
-                <label for="authorId">Nickname:</label>
-                <input type="text" class="form-control" id="authorId" aria-describedby="nickname" placeholder="Enter nickname">
-
-                <label for="avatar-dropdown">Avatar:</label>
-                <select id="avatar-dropdown" class="form-select">
-                    <option value="mIconCamera.svg">Camera</option>
-                    <option value="mGeoPackage.svg" selected>GeoPackage</option>
-                    <option value="mIconPostgis.svg">PostGIS</option>
-                    <option value="mIconPythonFile.svg">Python</option>
-                    <option value="mIconRaster.svg">Raster</option>
-                    <option value="mIconSpatialite.svg">Spatialite</option>
-                </select>
-
-                <label for="channel-dropdown" class="form-label">Channel:</label>
-                <select id="channel-dropdown" class="form-select"></select>
-
-                <button class="btn btn-primary" id="connectButton" onclick="onConnectButtonClick(event)">Connect</button>
-                <button class="btn btn-outline-primary" id="rulesButton" onclick="onRulesButtonClick(event)">Rules</button>
-                <button class="btn btn-outline-primary" id="statusButton" onclick="onStatusButtonClick(event)">Status</button>
-
-            </form>
-
-        </div>
-    </div>
-
-</div>
-
-<div class="card mt-2">
-
-    <div id="qchat-header" class="card-header">
-
-        <h5 class="mb-0">
-            <button
-                id="qchat-header-button"
-                class="btn"
-                data-bs-toggle="collapse"
-                data-bs-target="#qchat"
-                aria-expanded="true"
-                aria-controls="qchat"
-            >💬 QChat
-            </button>
-        </h5>
-
-    </div>
-
-    <div id="qchat" class="collapse" aria-labelledby="qchat-header">
-
-        <div class="card-body">
-
-            <form class="d-flex flex-column flex-md-row align-items-md-center gap-2 mb-2">
-
-                <label for="messageText">Message:</label>
-                <input type="text" class="form-control" id="messageText" aria-describedby="textMessage" placeholder="Your message here" disabled>
-
-                <button class="btn btn-primary" onclick="sendMessage(event)" id="sendButton" disabled>Send</button>
-
-            </form>
-
-            <table class="table">
-                <thead>
-                    <tr>
-                    <th scope="col" class="fit">⌚<span class="visually-hidden">Time</span></th>
-                    <th scope="col" class="fit">🖨️<span class="visually-hidden">Printer</span></th>
-                    <th scope="col" class="fit">🧑<span class="visually-hidden">User</span></th>
-                    <th scope="col">Message</th>
-                    </tr>
-                </thead>
-                <tbody id="messages-table-body">
-                </tbody>
-            </table>
         </div>
 
-    </div>
+        <p class="rules" id="rules"></p>
 
-</div>
+        <form id="settingsForm" novalidate>
 
+            <div>
+                <label class="label" for="nickname">Nickname</label>
+                <input class="field" id="nickname" autocomplete="nickname" autocapitalize="off" spellcheck="false" aria-describedby="nicknameHint">
+                <p class="hint" id="nicknameHint"></p>
+            </div>
 
-<script>
+            <div>
+                <label class="label" for="avatar">Avatar</label>
+                <select class="field" id="avatar" aria-describedby="avatarHint"></select>
+                <p class="hint" id="avatarHint">The icon QGIS and QField users see next to your messages.</p>
+            </div>
 
-    let websocket = null;
-    let connected = false;
+            <fieldset>
+                <legend class="label">Channel</legend>
+                <div class="channels" id="channels"></div>
+                <p class="hint" id="channelsHint" role="status">Loading channels…</p>
+                <button type="button" class="link" id="retryChannels" hidden>Try again</button>
+            </fieldset>
 
-    const qchatSettingsElement = document.getElementById("qchat-settings");
-    const qchatElement = document.getElementById("qchat");
+            <div>
+                <button class="button" id="connect" disabled>Connect</button>
+                <p class="hint error" id="connectHint" role="alert"></p>
+            </div>
 
-    const instance = window.location.host;
-    const ssl = window.location.protocol.startsWith("https");
+        </form>
 
-    const channelDropdown = document.getElementById("channel-dropdown");
+        <footer>
+            <fieldset class="themes" id="themes">
+                <legend class="sr-only">Theme</legend>
+                <label><input type="radio" name="theme" value="auto" checked>Auto</label>
+                <label><input type="radio" name="theme" value="light">Light</label>
+                <label><input type="radio" name="theme" value="dark">Dark</label>
+            </fieldset>
+        </footer>
 
-    // populate channels with API call
-    const protocol = ssl ? "https" : "http";
-    fetch(`${protocol}://${instance}/channels`)
-        .then(response => response.json())
-        .then(data => {
-            data.forEach(channel => {
-                const option = document.createElement("option");
-                option.value = channel;
-                option.text = channel;
-                channelDropdown.appendChild(option);
-            });
-        })
-        .catch(error => {
-            console.error("Error when fetching channel data:", error);
-        });
+    </aside>
 
-    const qchatHeaderElement = document.getElementById("qchat-header-button");
+    <div class="backdrop" id="backdrop"></div>
 
-    const authorElement = document.getElementById("authorId");
-    authorElement.value = `jd_${(Math.random() * 10000).toFixed(0)}`;
-    const avatarDropdownElement = document.getElementById("avatar-dropdown");
+    <main id="chat">
 
-    const textMessageElement = document.getElementById("messageText");
-    const qchatTableBodyElement = document.getElementById("messages-table-body");
+        <canvas id="relief" aria-hidden="true"></canvas>
 
-    const timeFormatter = new Intl.DateTimeFormat("fr-FR", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false
-    });
+        <header class="topbar">
+            <button type="button" class="icon-button drawer-only" id="openSettings" aria-label="Open settings" aria-controls="settings" aria-expanded="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
+            </button>
+            <h2 id="channelTitle">No channel yet</h2>
+            <span class="state" role="status"><span id="stateText">Offline</span></span>
+        </header>
 
-    const cheatCodes = [];
+        <div class="scroller" id="scroller" tabindex="0" role="region" aria-label="Conversation">
+            <div class="column" id="column">
+                <div class="empty" id="empty">
+                    <h3 id="emptyTitle">Chat with your GIS tribe</h3>
+                    <p id="emptyText">Pick a nickname and a channel, then connect to see the latest messages.</p>
+                    <button type="button" class="button drawer-only" id="emptyButton">Choose a channel</button>
+                </div>
+                <ol id="messages" role="log" aria-label="Messages"></ol>
+            </div>
+        </div>
 
-    const clearMessages = () => {
-        while (qchatTableBodyElement.firstChild) {
-            qchatTableBodyElement.removeChild(qchatTableBodyElement.firstChild);
-        }
-    }
+        <div class="column">
+            <div class="composer">
+                <button type="button" class="button jump" id="jump" hidden>New messages</button>
+                <form id="composer">
+                    <label class="sr-only" for="text">Message</label>
+                    <textarea id="text" rows="1" maxlength="255" enterkeyhint="send" placeholder="Connect to a channel to chat" disabled></textarea>
+                    <span class="left" id="left" hidden></span>
+                    <button class="send" id="send" aria-label="Send message" disabled>
+                        <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>
+                    </button>
+                </form>
+            </div>
+        </div>
 
-    const displayMessage = (timestamp, messageType, author, message, rowClasses) => {
-        // received timestamp is in seconds.
-        const messageDate = new Date(timestamp * 1000);
+    </main>
 
-        const rowElement = document.createElement("tr");
-        rowElement.classList.add(rowClasses);
+    <dialog id="viewer" aria-label="Image">
+        <div class="bar">
+            <span id="viewerCaption"></span>
+            <a id="viewerDownload">Download</a>
+            <button type="button" class="icon-button" id="closeViewer" autofocus aria-label="Close image">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <img id="viewerImage" alt="">
+    </dialog>
 
-        [
-            timeFormatter.format(messageDate),
-            messageType,
-            author,
-            message
-        ].forEach((text) => {
-            const cell = document.createElement("td");
-            cell.innerText = text;
-            rowElement.appendChild(cell);
-        });
+    {% raw %}
+    <script>
+        "use strict";
 
-        qchatTableBodyElement.prepend(rowElement);
-    }
+        const $ = (id) => document.getElementById(id);
 
-    const displayAdminMessage = (message) => {
-        displayMessage(Math.floor(Date.now() / 1000), "🛠️", "Admin", message, "table-warning");
-    }
+        // Every piece of remote content goes through textContent / attributes, never innerHTML.
+        const el = (tag, props = {}, ...children) => {
+            const node = Object.assign(document.createElement(tag), props);
+            node.append(...children.filter((child) => child !== null && child !== undefined));
+            return node;
+        };
 
-    const onRulesButtonClick = (event) => {
-        const protocol = ssl ? "https" : "http";
-        fetch(`${protocol}://${instance}/rules`)
-            .then(response => response.json())
-            .then(data => alert(`Instance rules:\n\n${data.rules}`));
-        event.preventDefault()
-    }
+        const SVG_NS = "http://www.w3.org/2000/svg";
+        const icon = (name) => {
+            const svg = document.createElementNS(SVG_NS, "svg");
+            svg.setAttribute("class", "icon");
+            svg.setAttribute("aria-hidden", "true");
+            const use = document.createElementNS(SVG_NS, "use");
+            use.setAttribute("href", `#i-${name}`);
+            svg.append(use);
+            return svg;
+        };
 
-    const onStatusButtonClick = (event) => {
-        const protocol = ssl ? "https" : "http";
-        fetch(`${protocol}://${instance}/status`)
-            .then(response => response.json())
-            .then(data => alert(`Instance status: ${data.status}\n\nUsers:\n${data.channels.map(channel => `${channel.name}: ${channel.nb_connected_users}`).join("\n")}`));
-        event.preventDefault()
-    }
+        const hash = (text) => {
+            let h = 2166136261;
+            for (const char of text) h = Math.imul(h ^ char.codePointAt(0), 16777619);
+            return h >>> 0;
+        };
 
-    const setFormEnabled = (enabled) => {
-        channelDropdown.disabled = enabled;
-        authorElement.disabled = enabled;
-        avatarDropdownElement.disabled = enabled;
-        textMessageElement.disabled = !enabled;
-        document.getElementById("sendButton").disabled = !enabled;
-        document.getElementById("connectButton").innerText = enabled ? "Disconnect" : "Connect";
-    }
+        // smooth value noise, from 0 to 1: the terrain of the background.
+        const lattice = (x, y, s) => {
+            let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ s;
+            h = Math.imul(h ^ (h >>> 13), 1274126177);
+            return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+        };
+        const smooth = (t) => t * t * (3 - 2 * t);
+        const noise = (x, y, s) => {
+            const xi = Math.floor(x), yi = Math.floor(y), u = smooth(x - xi), v = smooth(y - yi);
+            const top = lattice(xi, yi, s) * (1 - u) + lattice(xi + 1, yi, s) * u;
+            const bottom = lattice(xi, yi + 1, s) * (1 - u) + lattice(xi + 1, yi + 1, s) * u;
+            return top * (1 - v) + bottom * v;
+        };
 
-    const setChannelText = (channel, nbUsers) => {
-        qchatHeaderElement.innerHTML = `💬 QChat - ${channel} <span class="badge bg-primary">${nbUsers}</span>`;
-        document.title = `💬 QChat - ${channel} (${nbUsers})`;
-    }
+        const getJson = async (path) => {
+            const response = await fetch(path);
+            if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+            return response.json();
+        };
 
-    const onConnectButtonClick = (event) => {
-        if (connected) {
-            websocket.close();
-            event.preventDefault();
-            return;
-        }
+        // region preferences
 
-        if (!channelDropdown.value) {
-            alert("Channel must be set");
-            return;
-        }
+        const readPrefs = () => {
+            try { return JSON.parse(localStorage.getItem("qchat")) || {}; } catch { return {}; }
+        };
+        const prefs = readPrefs();
+        const savePrefs = (changes) => {
+            Object.assign(prefs, changes);
+            try { localStorage.setItem("qchat", JSON.stringify(prefs)); } catch { /* storage unavailable */ }
+        };
 
-        const ws_protocol = ssl ? "wss" : "ws";
-        const ws_url = `${ws_protocol}://${instance}/channel/${channelDropdown.value}/ws`;
-        const user = authorElement.value;
+        // endregion
 
-        // clear existing cheat codes before fetching new ones
-        cheatCodes.length = 0;
-        const protocol = ssl ? "https" : "http";
-        fetch(`${protocol}://${instance}/cheats`)
-            .then(response => response.json())
-            .then(data => data.forEach(cheatCode => cheatCodes.push(cheatCode)));
+        // region relief: each channel has its own terrain, and messages lift it for a moment
 
-        websocket = new WebSocket(ws_url);
+        const relief = (() => {
+            const canvas = $("relief");
+            const context = canvas.getContext("2d");
+            const calm = matchMedia("(prefers-reduced-motion: reduce)");
+            const CELL = 14, STEP = 0.075, MORPH = 900, LIFT = 1800;
+            let seed = hash("qchat"), cols = 0, rows = 0, width = 0, height = 0;
+            let from = null, to = null, field = null, morphStart = 0, lifts = [], frame = 0;
 
-        websocket.onopen = (event) => {
-            clearMessages();
-            displayAdminMessage(`Connected to channel ${channelDropdown.value}`);
-            connected = true;
-            setFormEnabled(true);
-            setChannelText(channelDropdown.value, "-");
-            qchatSettingsElement.classList.remove("show");
-            qchatElement.classList.add("show");
-            websocket.send(JSON.stringify({type: "newcomer", newcomer: user}));
-        }
-
-        websocket.onmessage = (event) => {
-            const data = JSON.parse(event.data);
-            const type = data.type;
-
-            switch (type) {
-                case "uncompliant":
-                    displayMessage(data.timestamp, "🛠️", "Admin",`Uncompliant message: ${data.reason}`, "table-warning");
-                    break;
-                case "text":
-                    if (cheatCodes.includes(data.text)) {
-                        console.log("Cheat code received, not displaying...");
-                        break;
+            const terrain = () => {
+                const values = new Float32Array(cols * rows);
+                for (let j = 0; j < rows; j++) {
+                    for (let i = 0; i < cols; i++) {
+                        const x = i * CELL, y = j * CELL;
+                        values[j * cols + i] = noise(x / 270, y / 270, seed) * .78 + noise(x / 110, y / 110, seed + 7) * .22;
                     }
-                    displayMessage(data.timestamp, "💬", data.author, data.text);
-                    break;
-                case "image":
-                    displayMessage(data.timestamp, "🖼️", data.author, `Shared an image`, "table-info");
-                    break;
-                case "nb_users":
-                    setChannelText(channelDropdown.value, data.nb_users);
-                    break;
-                case "newcomer":
-                    console.log(`${data.newcomer} has joined the channel`);
-                    break;
-                case "exiter":
-                    console.log(`${data.exiter} has left the channel`);
-                    break;
-                case "like":
-                    displayMessage(data.timestamp, "👍", data.liker_author, `Liked ${data.liked_author}'s message`, "table-success");
-                    break;
-                case "geojson":
-                    displayMessage(data.timestamp, "🌍", data.author, `Shared the "${data.layer_name}" layer - ${data.geojson.features.length} features using ${data.crs_authid}`, "table-info");
-                    break;
-                case "crs":
-                    displayMessage(data.timestamp, "📐", data.author, `Shared the CRS ${data.crs_authid}`, "table-info");
-                    break;
-                case "bbox":
-                    displayMessage(data.timestamp, "🔳", data.author, `Shared a BBOX using ${data.crs_authid}`, "table-info");
-                    break;
-                case "position":
-                    displayMessage(data.timestamp, "📍", data.author, `Shared the ${data.x}-${data.y} position using ${data.crs_authid}`, "table-info");
-                    break;
-                case "model":
-                    displayMessage(data.timestamp, "🧮", data.author, `Shared the model ${data.model_name}`, "table-info");
-                    break;
-                case "script":
-                    displayMessage(data.timestamp, "🧑‍💻", data.author, `Shared the script ${data.name}`, "table-info");
-                    break;
-                default:
-                    displayAdminMessage(`Unknown message received: ${data}`);
+                }
+                return values;
+            };
+
+            const draw = (now) => {
+                frame = 0;
+                if (!to) return;
+                const progress = from ? Math.min(1, (now - morphStart) / MORPH) : 1;
+                const mix = smooth(Math.max(0, progress));
+                lifts = lifts.filter((lift) => now - lift.start < LIFT);
+
+                for (let k = 0; k < field.length; k++) field[k] = from ? from[k] + (to[k] - from[k]) * mix : to[k];
+                if (progress === 1) from = null;
+
+                for (const lift of lifts) {
+                    const t = Math.max(0, (now - lift.start) / LIFT);
+                    const amount = .42 * Math.sin(Math.PI * Math.sqrt(t));
+                    for (let j = 0; j < rows; j++) {
+                        for (let i = 0; i < cols; i++) {
+                            const dx = (i * CELL - lift.x) / 150, dy = (j * CELL - lift.y) / 120;
+                            const d = dx * dx + dy * dy;
+                            if (d < 6) field[j * cols + i] += amount * Math.exp(-d);
+                        }
+                    }
+                }
+
+                context.clearRect(0, 0, width, height);
+                context.strokeStyle = getComputedStyle(canvas).color;
+                const minor = new Path2D(), major = new Path2D();
+                for (let j = 0; j < rows - 1; j++) {
+                    for (let i = 0; i < cols - 1; i++) {
+                        const k = j * cols + i;
+                        const a = field[k], b = field[k + 1], c = field[k + cols + 1], d = field[k + cols];
+                        const last = Math.floor(Math.max(a, b, c, d) / STEP);
+                        for (let n = Math.floor(Math.min(a, b, c, d) / STEP) + 1; n <= last; n++) {
+                            const level = n * STEP, x = i * CELL, y = j * CELL, cuts = [];
+                            if ((a < level) !== (b < level)) cuts.push([x + CELL * (level - a) / (b - a), y]);
+                            if ((b < level) !== (c < level)) cuts.push([x + CELL, y + CELL * (level - b) / (c - b)]);
+                            if ((c < level) !== (d < level)) cuts.push([x + CELL * (level - d) / (c - d), y + CELL]);
+                            if ((d < level) !== (a < level)) cuts.push([x, y + CELL * (level - a) / (d - a)]);
+                            const path = n % 5 === 0 ? major : minor;
+                            for (let p = 0; p + 1 < cuts.length; p += 2) {
+                                path.moveTo(...cuts[p]);
+                                path.lineTo(...cuts[p + 1]);
+                            }
+                        }
+                    }
+                }
+                context.lineWidth = 1;
+                context.stroke(minor);
+                context.lineWidth = 2;
+                context.stroke(major);
+
+                if (from || lifts.length) request();
+            };
+            const request = () => { if (!frame) frame = requestAnimationFrame(draw); };
+
+            new ResizeObserver(() => {
+                width = canvas.clientWidth;
+                height = canvas.clientHeight;
+                const ratio = Math.min(2, devicePixelRatio || 1);
+                canvas.width = width * ratio;
+                canvas.height = height * ratio;
+                context.setTransform(ratio, 0, 0, ratio, 0, 0);
+                cols = Math.ceil(width / CELL) + 1;
+                rows = Math.ceil(height / CELL) + 1;
+                from = null;
+                to = terrain();
+                field = new Float32Array(to.length);
+                request();
+            }).observe(canvas);
+
+            return {
+                redraw: request,
+                show(name) {
+                    const next = hash(name);
+                    if (next === seed) return;
+                    seed = next;
+                    if (!to) return;
+                    from = calm.matches ? null : field.slice();
+                    to = terrain();
+                    morphStart = performance.now();
+                    request();
+                },
+                lift(mine) {
+                    if (calm.matches || document.hidden || lifts.length > 5) return;
+                    const half = Math.min(width, 800) / 2 - 130;
+                    lifts.push({ x: width / 2 + (mine ? half : -half), y: height - 170, start: performance.now() });
+                    request();
+                },
+            };
+        })();
+
+        // endregion
+
+        // region theme
+
+        const applyTheme = (theme) => {
+            if (theme === "auto") delete document.documentElement.dataset.theme;
+            else document.documentElement.dataset.theme = theme;
+            relief.redraw();
+        };
+        const storedTheme = $("themes").querySelector(`[value="${prefs.theme === "light" || prefs.theme === "dark" ? prefs.theme : "auto"}"]`);
+        storedTheme.checked = true;
+        $("themes").addEventListener("change", (event) => {
+            savePrefs({ theme: event.target.value });
+            applyTheme(event.target.value);
+        });
+        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", relief.redraw);
+
+        // endregion
+
+        // region settings drawer (small screens only)
+
+        const narrow = matchMedia("(max-width: 860px)");
+        const setDrawer = (open) => {
+            document.body.classList.toggle("drawer-open", open);
+            $("openSettings").setAttribute("aria-expanded", String(open));
+            $("chat").inert = open && narrow.matches;
+        };
+        const closeDrawer = () => {
+            if (!document.body.classList.contains("drawer-open")) return;
+            setDrawer(false);
+            if (narrow.matches) $("openSettings").focus();
+        };
+        const openDrawer = () => {
+            setDrawer(true);
+            $("closeSettings").focus();
+        };
+        $("openSettings").addEventListener("click", openDrawer);
+        $("emptyButton").addEventListener("click", openDrawer);
+        $("closeSettings").addEventListener("click", closeDrawer);
+        $("backdrop").addEventListener("click", closeDrawer);
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !document.querySelector("dialog[open]")) closeDrawer();
+        });
+        narrow.addEventListener("change", () => setDrawer(false));
+
+        // endregion
+
+        // region nickname, limits
+
+        const limits = { minAuthor: 3, maxAuthor: 32, maxMessage: 255 };
+        const nickname = $("nickname");
+
+        // Browsers do not expose the name of the operating system's user, so the default
+        // nickname is a random pair, like Docker's container names: "dizzy_mercator".
+        const adjectives = [
+            "bouncy", "brave", "cheeky", "clever", "cosmic", "dancing", "dizzy", "dreamy",
+            "epic", "fancy", "fearless", "fluffy", "funky", "giggly", "groovy", "grumpy",
+            "happy", "hungry", "jolly", "lost", "lucky", "magic", "mighty", "nerdy",
+            "quirky", "sassy", "sleepy", "sneaky", "spicy", "turbo", "wobbly", "zen",
+        ];
+        const geoNames = [
+            // geographers, cartographers, surveyors, explorers
+            "amundsen", "blaeu", "cassini", "earhart", "eratosthenes", "everest", "gauss", "hipparchus",
+            "humboldt", "idrisi", "lambert", "magellan", "mercator", "ortelius", "ptolemy", "strabo",
+            "tharp", "tissot", "voronoi", "delaunay",
+            // things found on a map, or in a GIS
+            "azimuth", "centroid", "compass", "geoid", "isoline", "meridian", "pixel", "polygon",
+            "raster", "shapefile", "tile", "vertex",
+        ];
+        const pick = (list) => list[Math.floor(Math.random() * list.length)];
+        nickname.value = prefs.nickname || `${pick(adjectives)}_${pick(geoNames)}`;
+
+        const nicknameProblem = () => {
+            const value = nickname.value;
+            if (value.length < limits.minAuthor) return `Use at least ${limits.minAuthor} characters.`;
+            if (value.length > limits.maxAuthor) return `Use at most ${limits.maxAuthor} characters.`;
+            if (!/^[A-Za-z0-9_-]+$/.test(value)) return "Use only unaccented letters, digits, - and _.";
+            return "";
+        };
+        const checkNickname = () => {
+            const problem = nicknameProblem();
+            nickname.setAttribute("aria-invalid", String(Boolean(problem)));
+            $("nicknameHint").textContent = problem || "Letters, digits, - and _";
+            $("nicknameHint").classList.toggle("error", Boolean(problem));
+            return !problem;
+        };
+        nickname.addEventListener("input", checkNickname);
+
+        // endregion
+
+        // region avatar
+
+        // The values are the QGIS icon names offered by the QGIS and QField plugins: these
+        // clients can only display those. This page shows the author's initial instead.
+        const AVATARS = [
+            ["mActionArrowUp.svg", "Arrow Up"], ["cadtools/cad.svg", "CAD"], ["mActionCalculateField.svg", "Calculate"], ["mIconCamera.svg", "Camera"], ["mIconCertificate.svg", "Certificate"],
+            ["mIconInfo.svg", "Comment"], ["mIconZip.svg", "Compressed"], ["mGeoPackage.svg", "GeoPackage"], ["mIconFolder.svg", "Folder"], ["mIconGPU.svg", "GPU"],
+            ["mActionAddHtml.svg", "HTML"], ["mActionPropertiesWidget.svg", "Information"], ["mIconNetworkLogger.svg", "Network Logger"], ["mIconPostgis.svg", "PostGIS"], ["mIconPythonFile.svg", "Python"],
+            ["mIconPyramid.svg", "Pyramid"], ["mIconRaster.svg", "Raster"], ["mIconSpatialite.svg", "Spatialite"], ["mActionMapTips.svg", "Tooltip"], ["mIconXyz.svg", "XYZ"],
+        ];
+
+        const avatar = $("avatar");
+        avatar.append(...AVATARS.map(([value, name]) => new Option(name, value)));
+        avatar.value = AVATARS.some(([value]) => value === prefs.avatar) ? prefs.avatar : "mGeoPackage.svg";
+        avatar.addEventListener("change", () => savePrefs({ avatar: avatar.value }));
+
+        // endregion
+
+        // region channels
+
+        const channelInputs = new Map();
+        const selectedChannel = () => $("channels").querySelector(":checked")?.value;
+
+        const setChannelCount = (name, count) => {
+            const entry = channelInputs.get(name);
+            if (!entry) return;
+            entry.count.textContent = count;
+            entry.count.title = `${count} connected`;
+        };
+
+        const loadChannels = async () => {
+            try {
+                const { channels } = await getJson("/status");
+                for (const { name, nb_connected_users: count } of channels) {
+                    if (!channelInputs.has(name)) {
+                        const input = el("input", { type: "radio", name: "channel", value: name });
+                        input.checked = name === prefs.channel;
+                        const counter = el("span", { className: "count" });
+                        $("channels").append(el("label", {}, input, el("span", { className: "name", textContent: name }), counter));
+                        channelInputs.set(name, { input, count: counter });
+                    }
+                    setChannelCount(name, count);
+                }
+                if (!selectedChannel() && channels.length) channelInputs.get(channels[0].name).input.checked = true;
+                $("channelsHint").textContent = channels.length ? "" : "This instance has no channel.";
+                $("channelsHint").classList.remove("error");
+                $("retryChannels").hidden = true;
+            } catch (error) {
+                console.error("Error when fetching channels:", error);
+                if (!channelInputs.size) {
+                    $("channelsHint").textContent = "Channels could not be loaded.";
+                    $("channelsHint").classList.add("error");
+                    $("retryChannels").hidden = false;
+                }
             }
+            $("channelsHint").hidden = !$("channelsHint").textContent;
+            $("connect").disabled = !channelInputs.size;
+        };
+        $("retryChannels").addEventListener("click", loadChannels);
+        setInterval(() => { if (!document.hidden) loadChannels(); }, 30000);
+
+        // endregion
+
+        // region conversation
+
+        const scroller = $("scroller");
+        const list = $("messages");
+        const known = new Map();        // id -> { author, text, node }
+        let me = "";
+        let previous = null;            // last displayed message, to group consecutive ones
+        let lastDay = "";
+        let lastArrival = 0;
+        let burst = 0;
+        let pinned = true;              // is the reader at the bottom of the conversation?
+        let lastTop = 0;
+
+        const timeFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+        const fullFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeStyle: "medium" });
+        const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+        const toBottom = (behavior = "instant") => scroller.scrollTo({ top: scroller.scrollHeight, behavior });
+
+        scroller.addEventListener("scroll", () => {
+            const distance = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+            if (distance < 60) pinned = true;
+            else if (scroller.scrollTop < lastTop) pinned = false;
+            lastTop = scroller.scrollTop;
+            if (pinned) $("jump").hidden = true;
+        }, { passive: true });
+
+        // follows late growth too: images decoding, composer resizing, on-screen keyboard...
+        const follow = new ResizeObserver(() => { if (pinned) toBottom(); });
+        follow.observe($("column"));
+        follow.observe(scroller);
+
+        $("jump").addEventListener("click", () => {
+            pinned = true;
+            $("jump").hidden = true;
+            toBottom(matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
+            $("text").focus({ preventScroll: true });
+        });
+
+        const clearMessages = () => {
+            list.replaceChildren();
+            known.clear();
+            previous = null;
+            lastDay = "";
+            pinned = true;
+            $("jump").hidden = true;
         };
 
-        websocket.onerror = (error) => {
-            displayAdminMessage(`Websocket error ${JSON.stringify(error)}`);
-            console.log("Websocket error", error);
+        const append = (node, mine = false) => {
+            // messages landing together (stored ones, on connection) are staggered.
+            const now = performance.now();
+            burst = now - lastArrival < 80 ? Math.min(burst + 1, 10) : 0;
+            lastArrival = now;
+            node.style.setProperty("--delay", `${burst * 45}ms`);
+
+            if (mine) pinned = true;
+            list.append(node);
+            if (pinned) toBottom();
         };
 
-        websocket.onclose = (event) => {
-            connected = false;
-            displayAdminMessage("Disconnected from websocket");
-            setFormEnabled(false);
-            qchatHeaderElement.innerHTML = "💬 QChat";
-            document.title = "💬 QChat";
-        }
+        const showNotice = (text, alert = false) => {
+            previous = null;
+            append(el("li", { className: alert ? "notice alert" : "notice", textContent: text }));
+        };
 
-        event.preventDefault();
-    }
+        const showDay = (date) => {
+            const day = date.toDateString();
+            if (day === lastDay) return;
+            lastDay = day;
+            previous = null;
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            let label = dayFormat.format(date);
+            if (day === new Date().toDateString()) label = "Today";
+            else if (day === yesterday.toDateString()) label = "Yesterday";
+            append(el("li", { className: "day", textContent: label }));
+        };
 
-    const sendMessage = (event) => {
-        if (!connected) {
-            displayAdminMessage("Not connected to websocket");
+        const makeAvatar = (author) => {
+            const initial = author.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() ?? "?";
+            const node = el("span", { className: "avatar", ariaHidden: "true", textContent: initial });
+            node.style.setProperty("--hue", hash(author) % 12 * 30);
+            return node;
+        };
+
+        const makeQuote = (id) => {
+            const target = known.get(id);
+            if (!target) return el("span", { className: "quote", textContent: "Reply to an earlier message" });
+            const quote = el("button", { type: "button", className: "quote" }, el("strong", { textContent: `${target.author} ` }), target.text);
+            quote.addEventListener("click", () => {
+                target.node.scrollIntoView({ block: "center" });
+                target.node.classList.remove("flash");
+                void target.node.offsetWidth;
+                target.node.classList.add("flash");
+            });
+            return quote;
+        };
+
+        const showMessage = (data, bubble, summary) => {
+            if (known.has(data.id)) return;
+            const date = new Date(data.timestamp * 1000);
+            showDay(date);
+
+            const mine = data.author === me;
+            const follows = previous !== null && previous.author === data.author && Math.abs(data.timestamp - previous.timestamp) < 300;
+            const node = el("li", { className: `message${mine ? " mine" : ""}${follows ? " follow" : ""}` },
+                makeAvatar(data.author),
+                el("div", { className: "meta" },
+                    el("strong", { textContent: mine ? "You" : data.author }),
+                    el("time", { textContent: timeFormat.format(date), dateTime: date.toISOString() }),
+                ),
+                data.in_reply_to_id ? makeQuote(data.in_reply_to_id) : null,
+                bubble,
+            );
+            bubble.title = fullFormat.format(date);
+            known.set(data.id, { author: data.author, text: summary, node });
+            append(node, mine);
+            if (!pinned) $("jump").hidden = false;
+            previous = data;
+            relief.lift(mine);
+        };
+
+        const linkify = (text) => {
+            const parts = [];
+            let index = 0;
+            for (const match of text.matchAll(/https?:\/\/[^\s<>"]+/g)) {
+                const url = match[0].replace(/[.,;:!?)\]}'*]+$/, "");
+                if (!URL.canParse(url)) continue;
+                parts.push(text.slice(index, match.index), el("a", { href: url, target: "_blank", rel: "noopener noreferrer", textContent: url }));
+                index = match.index + url.length;
+            }
+            return [...parts, text.slice(index)];
+        };
+
+        const textBubble = (text) => el("div", { className: "bubble" }, ...linkify(text));
+
+        const imageBubble = (data) => {
+            const bubble = el("div", { className: "bubble media" });
+            const image = el("img", { alt: `Image shared by ${data.author}` });
+            const open = el("button", { type: "button" }, image);
+            image.addEventListener("load", () => image.classList.add("ready"));
+            image.addEventListener("error", () => {
+                bubble.className = "bubble";
+                bubble.textContent = "This image could not be displayed.";
+            });
+            // the server re-encodes every image as PNG.
+            image.src = `data:image/png;base64,${data.image_data}`;
+            open.addEventListener("click", () => openViewer(image.src, data.author));
+            bubble.append(open);
+            return bubble;
+        };
+
+        // draws the geometries of a shared layer, whatever its CRS, fitted in a small sketch.
+        const sketch = (features) => {
+            const WIDTH = 300, HEIGHT = 120, MAX_VERTICES = 40000;
+            const points = [], lines = [], areas = [];
+            let vertices = 0, xmin = Infinity, ymin = Infinity, xmax = -Infinity, ymax = -Infinity;
+
+            const ring = (coordinates) => {
+                const valid = [];
+                for (const position of coordinates) {
+                    if (++vertices > MAX_VERTICES) break;
+                    const [x, y] = position;
+                    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+                    xmin = Math.min(xmin, x); xmax = Math.max(xmax, x);
+                    ymin = Math.min(ymin, y); ymax = Math.max(ymax, y);
+                    valid.push([x, y]);
+                }
+                return valid;
+            };
+            const collect = (geometry) => {
+                if (!geometry) return;
+                const { type, coordinates } = geometry;
+                if (type === "Point") points.push(ring([coordinates]));
+                else if (type === "MultiPoint") coordinates.forEach((c) => points.push(ring([c])));
+                else if (type === "LineString") lines.push(ring(coordinates));
+                else if (type === "MultiLineString") coordinates.forEach((c) => lines.push(ring(c)));
+                else if (type === "Polygon") areas.push(coordinates.map(ring));
+                else if (type === "MultiPolygon") coordinates.forEach((polygon) => areas.push(polygon.map(ring)));
+                else if (type === "GeometryCollection") geometry.geometries.forEach(collect);
+            };
+            features.forEach((feature) => collect(feature?.geometry));
+            if (xmin === Infinity) return null;
+
+            const spanX = xmax - xmin, spanY = ymax - ymin;
+            const scale = spanX || spanY ? Math.min(spanX ? WIDTH / spanX : Infinity, spanY ? HEIGHT / spanY : Infinity) : 1;
+            const project = ([x, y]) => `${((x - (xmin + xmax) / 2) * scale + WIDTH / 2).toFixed(1)} ${((ymin + ymax) / 2 * scale - y * scale + HEIGHT / 2).toFixed(1)}`;
+            const trace = (ringPoints, end = "") => ringPoints.length ? `M${ringPoints.map(project).join("L")}${end}` : "";
+
+            const svg = document.createElementNS(SVG_NS, "svg");
+            svg.setAttribute("class", "sketch");
+            svg.setAttribute("viewBox", `0 0 ${WIDTH} ${HEIGHT}`);
+            svg.setAttribute("aria-hidden", "true");
+            const addPath = (className, d) => {
+                if (!d) return;
+                const path = document.createElementNS(SVG_NS, "path");
+                path.setAttribute("class", className);
+                path.setAttribute("d", d);
+                svg.append(path);
+            };
+            areas.forEach((polygon) => addPath("areas", polygon.map((r) => trace(r, "Z")).join("")));
+            addPath("lines", lines.map((r) => trace(r)).join(""));
+            addPath("points", points.map((r) => trace(r, "h0")).join(""));
+            return svg;
+        };
+
+        const shareBubble = (symbol, what, title, details = [], drawing = null) => el("div", { className: "bubble share" },
+            drawing,
+            el("div", { className: "body" },
+                icon(symbol),
+                el("span", { className: "what", textContent: what }),
+                el("span", { className: "title", textContent: title }),
+                ...details.map((detail) => el("span", { className: "detail", textContent: detail })),
+            ),
+        );
+
+        const layerBubble = (data) => {
+            const features = Array.isArray(data.geojson?.features) ? data.geojson.features : [];
+            let drawing = null;
+            try { drawing = sketch(features); } catch (error) { console.warn("Layer could not be sketched:", error); }
+            const count = `${features.length} feature${features.length === 1 ? "" : "s"}`;
+            return shareBubble("layer", "Layer", data.layer_name, [`${count}, ${data.crs_authid}`], drawing);
+        };
+
+        const coordinate = (value) => String(Number(Number(value).toFixed(6)));
+
+        const showLike = (data) => {
+            const target = [...known.values()].reverse().find((entry) => entry.author === data.liked_author && entry.text === data.message);
+            if (!target) {
+                showNotice(`${data.liker_author} liked a message from ${data.liked_author}`);
+                return;
+            }
+            target.likers ??= new Set();
+            target.likers.add(data.liker_author);
+            if (!target.badge) {
+                target.badge = el("span", { className: "likes" });
+                target.node.append(target.badge);
+            }
+            target.badge.textContent = `👍 ${[...target.likers].join(", ")}`;
+            target.badge.classList.remove("bump");
+            void target.badge.offsetWidth;
+            target.badge.classList.add("bump");
+        };
+
+        // endregion
+
+        // region connection
+
+        let socket = null;
+        let online = false;
+        let channel = "";
+        let cheatCodes = [];
+
+        const setState = (state, text) => {
+            document.body.dataset.state = state;
+            $("stateText").textContent = text;
+            online = state === "online";
+            nickname.disabled = state !== "offline";
+            $("connect").textContent = { offline: "Connect", connecting: "Cancel", online: "Disconnect" }[state];
+            $("connect").classList.toggle("quiet", state !== "offline");
+            $("text").disabled = !online;
+            $("text").placeholder = online ? `Message ${channel}` : "Connect to a channel to chat";
+            refreshComposer();
+            if (state === "offline") document.title = "💬 QChat";
+        };
+
+        const setUsers = (count) => {
+            $("stateText").replaceChildren(el("span", { className: "bump", textContent: count }), " online");
+            document.title = `💬 QChat - ${channel} (${count})`;
+            setChannelCount(channel, count);
+        };
+
+        const showEmpty = (title, text, withButton = false) => {
+            $("emptyTitle").textContent = title;
+            $("emptyText").textContent = text;
+            $("emptyButton").hidden = !withButton;
+            $("empty").hidden = false;
+        };
+
+        const receive = (data) => {
+            switch (data.type) {
+                case "nb_users":
+                    setUsers(data.nb_users);
+                    return;
+                case "newcomer":
+                    if (data.newcomer !== me) showNotice(`${data.newcomer} joined`);
+                    return;
+                case "exiter":
+                    showNotice(`${data.exiter} left`);
+                    return;
+                case "uncompliant":
+                    showNotice(`Rejected by the server: ${data.reason}`, true);
+                    return;
+                case "like":
+                    showLike(data);
+                    return;
+            }
+
+            if (data.type === "text" && cheatCodes.includes(data.text)) return;
+
+            const content = {
+                text: () => [textBubble(data.text), data.text],
+                image: () => [imageBubble(data), "Image"],
+                geojson: () => [layerBubble(data), data.layer_name],
+                crs: () => [shareBubble("crs", "CRS", data.crs_authid), data.crs_authid],
+                bbox: () => [shareBubble("bbox", "Bounding box", data.crs_authid, [
+                    `x ${coordinate(data.xmin)} to ${coordinate(data.xmax)}`,
+                    `y ${coordinate(data.ymin)} to ${coordinate(data.ymax)}`,
+                ]), "Bounding box"],
+                position: () => [shareBubble("position", "Position", data.crs_authid, [`${coordinate(data.x)}, ${coordinate(data.y)}`]), "Position"],
+                model: () => [shareBubble("model", "Graphic model", data.model_name, data.model_group ? [data.model_group] : []), data.model_name],
+                script: () => [shareBubble("python", "Python script", data.name), data.name],
+            };
+            if (!Object.hasOwn(content, data.type)) {
+                showNotice(`Unsupported message type: ${data.type}`, true);
+                return;
+            }
+            $("empty").hidden = true;
+            showMessage(data, ...content[data.type]());
+        };
+
+        const disconnect = () => {
+            const closing = socket;
+            socket = null;              // its late events are now ignored
+            closing?.close();
+        };
+
+        const connect = () => {
+            if (!checkNickname()) {
+                nickname.focus();
+                return;
+            }
+            const target = selectedChannel();
+            if (!target) return;
+
+            disconnect();
+            $("connectHint").textContent = "";
+            channel = target;
+            me = nickname.value;
+            savePrefs({ nickname: me, channel });
+            $("channelTitle").textContent = channel;
+            setState("connecting", "Connecting…");
+            relief.show(channel);
+
+            getJson("/cheats").then((codes) => { cheatCodes = codes; }).catch((error) => console.error("Error when fetching cheat codes:", error));
+
+            const scheme = location.protocol === "https:" ? "wss" : "ws";
+            const ws = new WebSocket(`${scheme}://${location.host}/channel/${encodeURIComponent(channel)}/ws`);
+            let opened = false;
+            socket = ws;
+
+            ws.onopen = () => {
+                if (socket !== ws) return;
+                opened = true;
+                clearMessages();
+                showEmpty("It's quiet in here", `No recent message in ${channel}. Say hello!`);
+                setState("online", "Online");
+                closeDrawer();
+                if (!narrow.matches) $("text").focus();
+                ws.send(JSON.stringify({ type: "newcomer", newcomer: me }));
+            };
+
+            ws.onmessage = (event) => {
+                if (socket === ws) receive(JSON.parse(event.data));
+            };
+
+            ws.onclose = (event) => {
+                if (socket !== ws) return;
+                socket = null;
+                setState("offline", "Offline");
+                const reason = event.reason ? ` (${event.reason})` : "";
+                const problem = opened ? `Connection to ${channel} lost${reason}. Connect again to keep chatting.` : `Could not connect to ${channel}${reason}.`;
+                showNotice(problem, true);
+                $("connectHint").textContent = problem;
+                loadChannels();
+            };
+        };
+
+        $("settingsForm").addEventListener("submit", (event) => {
             event.preventDefault();
-            return;
+            if (!socket) {
+                connect();
+                return;
+            }
+            const wasOnline = online;
+            disconnect();
+            setState("offline", "Offline");
+            showNotice(wasOnline ? `You left ${channel}` : "Connection cancelled");
+            setTimeout(loadChannels, 300);
+        });
+
+        // picking another channel while connected moves there directly.
+        $("channels").addEventListener("change", () => {
+            if (socket) {
+                connect();
+                setTimeout(loadChannels, 600);
+            }
+        });
+
+        // endregion
+
+        // region composer
+
+        const text = $("text");
+
+        function refreshComposer() {
+            text.style.height = "";
+            if (text.scrollHeight > text.clientHeight) text.style.height = `${text.scrollHeight}px`;
+            const left = limits.maxMessage - text.value.length;
+            $("left").hidden = left > 40;
+            $("left").textContent = left;
+            $("left").classList.toggle("short", left <= 10);
+            $("send").disabled = !online || !text.value.trim();
         }
 
-        if (!textMessageElement.value || !authorElement.value) {
-            displayAdminMessage("Impossible: author and message must be set !");
+        text.addEventListener("input", refreshComposer);
+        text.addEventListener("keydown", (event) => {
+            if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
             event.preventDefault();
-            return;
-        }
+            $("composer").requestSubmit();
+        });
 
-        websocket.send(JSON.stringify({type: "text", text: textMessageElement.value, author: authorElement.value, avatar: avatarDropdownElement.value}));
+        $("composer").addEventListener("submit", (event) => {
+            event.preventDefault();
+            const value = text.value.trim();
+            if (!value || !online || socket?.readyState !== WebSocket.OPEN) return;
 
-        textMessageElement.value = '';
-        event.preventDefault();
-    }
+            socket.send(JSON.stringify({ type: "text", text: value, author: me, avatar: avatar.value }));
 
-    window.onload = () => displayAdminMessage("Not connected: please connect to a channel to chat");
-</script>
+            text.value = "";
+            refreshComposer();
+            text.focus();
+            $("send").classList.remove("sent");
+            void $("send").offsetWidth;
+            $("send").classList.add("sent");
+        });
+
+        // endregion
+
+        // region dialogs
+
+        const openViewer = (source, author) => {
+            $("viewerImage").src = source;
+            $("viewerImage").alt = `Image shared by ${author}`;
+            $("viewerCaption").textContent = author;
+            $("viewerDownload").href = source;
+            $("viewerDownload").download = `qchat-${author}.png`;
+            $("viewer").showModal();
+        };
+        $("viewer").addEventListener("click", (event) => { if (event.target !== $("viewerDownload")) $("viewer").close(); });
+
+        // endregion
+
+        checkNickname();
+        loadChannels();
+        getJson("/rules").then((rules) => {
+            $("rules").textContent = rules.rules.trim();
+            limits.minAuthor = rules.min_author_length;
+            limits.maxAuthor = rules.max_author_length;
+            limits.maxMessage = rules.max_message_length;
+            text.maxLength = limits.maxMessage;
+            checkNickname();
+        }).catch((error) => console.error("Error when fetching rules:", error));
+        if (narrow.matches) setDrawer(true);
+    </script>
+    {% endraw %}
 </body>
+
 </html>
