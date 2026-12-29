@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 from contextlib import asynccontextmanager
+from typing import Annotated
 from uuid import UUID
 
 import httpx
@@ -11,7 +12,9 @@ from fastapi import FastAPI, HTTPException, Request, Response, WebSocket
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
-from pydantic import ValidationError
+from mcp.server import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import Field, ValidationError
 from redis import Redis as RedisObject
 from starlette.websockets import WebSocketDisconnect
 
@@ -27,12 +30,16 @@ from gischat.env import (
     MATRIX_PING_MESSAGE_PREFIX,
     MATRIX_PING_ROOMID,
     MATRIX_PING_TOKEN,
+    MCP_ALLOWED_HOSTS,
+    MCP_ALLOWED_ORIGINS,
     REDIS_HOST,
     REDIS_PORT,
     REDIS_URL,
 )
 from gischat.logging import logger
 from gischat.models import (
+    QCHAT_NICKNAME_FIELD,
+    QCHAT_TEXT_MESSAGE_FIELD,
     ChannelStatusModel,
     MatrixRegisterRequest,
     MatrixRegisterResponse,
@@ -68,6 +75,55 @@ if os.getenv("SENTRY_DSN", None):
 redis_dispatcher = RedisDispatcher.instance()
 
 
+mcp = MCPServer(
+    name="gischat",
+    instructions="Read gischat://channels to see which channels exist before posting a message.",
+)
+
+
+@mcp.resource("gischat://channels", mime_type="application/json")
+async def list_channels() -> list[str]:
+    """List the gischat channels available to post in."""
+    return redis_dispatcher.channels
+
+@mcp.resource("gischat://{channel}/messages", mime_type="application/json")
+async def get_channel_status(channel: str) -> list[QChatMessageModel]:
+    """Get the last stored messages of a specific gischat channel."""
+    return redis_dispatcher.get_stored_messages(channel)
+
+@mcp.resource("gischat://{channel}/users", mime_type="application/json")
+async def get_channel_users(channel: str) -> list[str]:
+    """Get the users connected into a specific gischat channel."""
+    return sorted(redis_dispatcher.get_registered_users(channel), key=str.casefold)
+
+@mcp.tool()
+async def post_message(
+    channel: Annotated[str, Field(description="Channel name")],
+    text: Annotated[str, QCHAT_TEXT_MESSAGE_FIELD],
+    author: Annotated[str, QCHAT_NICKNAME_FIELD],
+) -> QChatTextMessage:
+    """Post a text message to a gischat channel.
+
+    :param channel: Channel name to post the message in.
+    :param text: Text content of the message.
+    :param author: Author of the message.
+    """
+    message = QChatTextMessage(text=text, author=author)
+    await redis_dispatcher.broadcast_to_redis_channel(channel, message)
+    return message
+
+
+mcp_app = mcp.streamable_http_app(
+    streamable_http_path="/",
+    stateless_http=True,
+    json_response=True,
+    transport_security=TransportSecuritySettings(
+        allowed_hosts=MCP_ALLOWED_HOSTS,
+        allowed_origins=MCP_ALLOWED_ORIGINS,
+    ),
+)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
@@ -95,8 +151,9 @@ async def lifespan(app: FastAPI):
     # register redis listener
     listener_task = asyncio.create_task(redis_listener(app))
 
-    # let the app run
-    yield
+    # let the app run with the MCP
+    async with mcp.session_manager.run():
+        yield
 
     # shutdown
     redis_dispatcher.clean()
@@ -272,6 +329,12 @@ async def put_text_message(channel: str, message: QChatTextMessage) -> QChatText
 
 
 # endregion
+
+
+app.mount("/mcp", mcp_app)
+
+
+app.mount("/mcp", mcp_app)
 
 
 async def receive_json_object(websocket: WebSocket) -> dict:
