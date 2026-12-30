@@ -851,7 +851,7 @@ wheels = [
 
 [[package]]
 name = "gischat"
-version = "3.6.3"
+version = "3.7.0"
 source = { editable = "." }
 dependencies = [
     { name = "asyncio" },
