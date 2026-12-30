@@ -1,10 +1,7 @@
 import asyncio
-import base64
-import binascii
 import json
 import os
 from contextlib import asynccontextmanager
-from io import BytesIO
 from uuid import UUID
 
 import httpx
@@ -14,7 +11,6 @@ from fastapi import FastAPI, HTTPException, Request, Response, WebSocket
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
-from PIL import Image, UnidentifiedImageError
 from pydantic import ValidationError
 from redis import Redis as RedisObject
 from starlette.websockets import WebSocketDisconnect
@@ -58,7 +54,7 @@ from gischat.models import (
     StatusModel,
     VersionModel,
 )
-from gischat.utils import QCHAT_CHEATCODES, get_uv_version
+from gischat.utils import QCHAT_CHEATCODES, get_uv_version, resize_image
 
 # initialize sentry
 if os.getenv("SENTRY_DSN", None):
@@ -278,6 +274,30 @@ async def put_text_message(channel: str, message: QChatTextMessage) -> QChatText
 # endregion
 
 
+async def receive_json_object(websocket: WebSocket) -> dict:
+    """
+    Receives a websocket text message and parses it as a JSON object.
+
+    :param websocket: websocket to receive from.
+    :return: parsed JSON object.
+    :raises WebSocketDisconnect: if the client disconnected.
+    :raises ValueError: if the message is not a JSON object.
+    """
+    message = await websocket.receive()
+    if message["type"] == "websocket.disconnect":
+        raise WebSocketDisconnect(message.get("code", 1000), message.get("reason"))
+
+    text = message.get("text")
+    if not text:
+        raise ValueError("Message must be sent as text")
+
+    payload = json.loads(text)
+    if not isinstance(payload, dict):
+        raise ValueError("Message must be a JSON object")
+
+    return payload
+
+
 @app.websocket("/channel/{channel}/ws")
 async def websocket_endpoint(websocket: WebSocket, channel: str) -> None:
 
@@ -291,17 +311,17 @@ async def websocket_endpoint(websocket: WebSocket, channel: str) -> None:
     logger.info(f"🤝 New websocket client joined channel {channel}")
 
     redis_dispatcher.increment_nb_connected_users(channel)
-    await redis_dispatcher.notify_nb_users(channel)
-
-    # send channel's last stored message
-    for message in redis_dispatcher.get_stored_messages(channel):
-        await websocket.send_json(jsonable_encoder(message))
 
     try:
-        while True:
-            payload = await websocket.receive_json()
+        await redis_dispatcher.notify_nb_users(channel)
 
+        # send channel's last stored message
+        for message in redis_dispatcher.get_stored_messages(channel):
+            await websocket.send_json(jsonable_encoder(message))
+
+        while True:
             try:
+                payload = await receive_json_object(websocket)
                 message = QChatMessageModel(**payload)
 
                 # text message
@@ -330,23 +350,10 @@ async def websocket_endpoint(websocket: WebSocket, channel: str) -> None:
                 if message.type == QChatMessageTypeEnum.IMAGE:
                     message = QChatImageMessage(**payload)
 
-                    try:
-                        raw = base64.b64decode(message.image_data, validate=True)
-                        image = Image.open(BytesIO(raw))
-                    except (binascii.Error, UnidentifiedImageError, Image.DecompressionBombError) as img_err:
-                        logger.error(f"❌ [{channel}]: invalid image from {message.author}: {img_err}")
-                        err_msg = QChatUncompliantMessage(reason="Invalid or oversized image data.")
-                        await websocket.send_json(jsonable_encoder(err_msg))
-                        continue
-
                     # resize image if needed using MAX_IMAGE_SIZE env var
-                    size = int(os.environ.get("MAX_IMAGE_SIZE", 800))
-                    image.thumbnail((size, size), Image.Resampling.LANCZOS)
-                    img_byte_arr = BytesIO()
-                    image.save(img_byte_arr, format="PNG")
-                    message.image_data = base64.b64encode(
-                        img_byte_arr.getvalue()
-                    ).decode("utf-8")
+                    message.image_data = resize_image(
+                        message.image_data, int(os.environ.get("MAX_IMAGE_SIZE", 800))
+                    )
 
                     logger.info(f"🖼️ [{channel}]: ({message.author}): shared an image")
                     await redis_dispatcher.broadcast_to_redis_channel(channel, message)
@@ -462,15 +469,27 @@ async def websocket_endpoint(websocket: WebSocket, channel: str) -> None:
 
                     redis_dispatcher.store_message(channel, message)
 
-            except ValidationError as e:
+            except ValueError as e:
                 message = QChatUncompliantMessage(reason=str(e))
 
                 logger.error(f"❌ Uncompliant message shared: {e}")
                 await websocket.send_json(jsonable_encoder(message))
 
-    except WebSocketDisconnect:
+            except WebSocketDisconnect:
+                raise
 
+            except Exception as e:
+                message = QChatUncompliantMessage(
+                    reason="Error while processing message"
+                )
+
+                logger.exception(f"❌ [{channel}]: error while processing message: {e}")
+                await websocket.send_json(jsonable_encoder(message))
+
+    except WebSocketDisconnect:
         logger.info(f"❌ Websocket client disconnected from {channel}")
+
+    finally:
         redis_dispatcher.remove_websocket(channel, websocket)
 
         redis_dispatcher.decrement_nb_connected_users(channel)

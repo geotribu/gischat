@@ -4,7 +4,7 @@ from enum import Enum
 from typing import Any
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 
 class VersionModel(BaseModel):
@@ -141,6 +141,14 @@ class QChatGeojsonLayerMessage(QChatMessageModel):
         default=None, description="QML style of the layer (AllStyleCategories)"
     )
     in_reply_to_id: str | None = IN_REPLY_TO_ID_FIELD
+
+    @field_validator("geojson")
+    @classmethod
+    def check_features(cls, geojson: dict) -> dict:
+        if not isinstance(geojson.get("features"), list):
+            raise ValueError("geojson must have a 'features' list")
+
+        return geojson
 
 
 class QChatCrsMessage(QChatMessageModel):
