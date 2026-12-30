@@ -168,6 +168,10 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="gischat API",
     summary="Chat with your GIS tribe in QGIS, GIS mobile apps and other clients !",
+    description=(
+        "An [MCP](https://modelcontextprotocol.io) server is also available "
+        "at `/mcp` (streamable HTTP transport)."
+    ),
     version=get_uv_version(),
     lifespan=lifespan,
 )
@@ -329,9 +333,6 @@ async def put_text_message(channel: str, message: QChatTextMessage) -> QChatText
 
 
 # endregion
-
-
-app.mount("/mcp", mcp_app)
 
 
 app.mount("/mcp", mcp_app)
