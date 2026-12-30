@@ -210,6 +210,8 @@
         .themes label { position: relative; padding: .4rem .65rem; border-radius: 7px; font-size: .85rem; color: var(--muted); }
         .themes label:has(:checked) { background: var(--accent-soft); color: var(--ink); font-weight: 700; }
 
+        .version { min-width: 0; font-size: .8rem; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; color: var(--muted); }
+
         .link { padding: .5rem 0; border: 0; background: none; color: var(--link); font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; }
 
         .backdrop { display: none; }
@@ -487,6 +489,7 @@
                 <label><input type="radio" name="theme" value="light">Light</label>
                 <label><input type="radio" name="theme" value="dark">Dark</label>
             </fieldset>
+            <span class="version" id="version" title="API version" hidden><span class="sr-only">API version </span><span id="versionNumber"></span></span>
         </footer>
 
     </aside>
@@ -1332,6 +1335,11 @@
             text.maxLength = limits.maxMessage;
             checkNickname();
         }).catch((error) => console.error("Error when fetching rules:", error));
+        getJson("/version").then(({ version }) => {
+            if (!version || version === "unknown") return; // the API could not read its own version
+            $("versionNumber").textContent = `v${version}`;
+            $("version").hidden = false;
+        }).catch((error) => console.error("Error when fetching API version:", error));
         if (narrow.matches) setDrawer(true);
     </script>
     {% endraw %}
