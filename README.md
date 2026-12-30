@@ -218,6 +218,8 @@ Each of them has a `"type"` key based on which it is possible to parse them :
 > `RULES` environment variable describes the instance's rules. Useful information that users should know, even when skimming content.  
 > `MAX_IMAGE_SIZE` environment variable describes the max size of image in pixels. The server will resize images based on this value.  
 > `MAX_GEOJSON_FEATURES` environment variable describes the max number of features allowed in a `geojson` message. If there is more feature, the message will not be considered and the server will respond with a `uncompliant` message.  
+> `MCP_ALLOWED_HOSTS` environment variable is a comma-separated list of the `Host` headers accepted by the MCP endpoint (`/mcp/`). Set it to the public domain of the instance, otherwise MCP requests are rejected with a `421` error. Defaults to localhost only.  
+> `MCP_ALLOWED_ORIGINS` environment variable is a comma-separated list of the `Origin` headers accepted by the MCP endpoint, e.g. `https://my.domain.net`. Only useful for MCP clients running in a web browser. Defaults to localhost only.  
 > `MATRIX_CHAT_ENABLED` environment variable describes if the instance should serve the matrix-related websocket endpoints.
 > `MATRIX_PING_*` environment variables describe the matrix settings to ping a room when a message starts with the `MATRIX_PING_MESSAGE_PREFIX`.
 
@@ -244,6 +246,8 @@ Each of them has a `"type"` key based on which it is possible to parse them :
           - MAX_GEOJSON_FEATURES=500
           - MAX_STORED_MESSAGES=5
           - REDIS_HOST=redis
+          - MCP_ALLOWED_HOSTS=<DOMAIN>
+          - MCP_ALLOWED_ORIGINS=https://<DOMAIN>
           - MATRIX_CHAT_ENABLED=false
           - MATRIX_PING_MESSAGE_PREFIX="@matrixping"
           - MATRIX_PING_HOMESERVER=https://my.matrix.server.net
@@ -335,6 +339,7 @@ Each of them has a `"type"` key based on which it is possible to parse them :
       location / {
         proxy_pass http://gischat_upstream;
         proxy_http_version 1.1;
+        proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_read_timeout 86400;
